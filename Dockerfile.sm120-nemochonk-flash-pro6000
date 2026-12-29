@@ -63,6 +63,7 @@ COPY tools/nemochonk_sm120/flash_pro6000/flash_hybrid_abi.h \
      tools/nemochonk_sm120/flash_pro6000/lloyd_kv12a.f32 \
      tools/nemochonk_sm120/flash_pro6000/flash_tier.cpp \
      tools/nemochonk_sm120/flash_pro6000/flash_tier_avx2.h \
+     tools/nemochonk_sm120/flash_pro6000/fetch_simde.py \
      tools/nemochonk_sm120/flash_pro6000/nemochonk_gdp_fused_sm120.cu \
      tools/nemochonk_sm120/flash_pro6000/nemochonk_sparse_mqa_fp8_sm120.cu \
      tools/nemochonk_sm120/flash_pro6000/sm120_fast_argmax_norm_embed.cu \
@@ -87,8 +88,7 @@ RUN BD=/opt/vllm-moet/nemochonk_sm120/flash_pro6000/build \
     && FP=/opt/vllm-moet/nemochonk_sm120/flash_pro6000 \
     && case "$FLASH_CPU_TIER" in \
        avx512) g++ -O3 -march=znver4 -mprefer-vector-width=512 -mavx512f -mavx512bw -mavx512vl -mavx512vnni -mavx512bf16 -funroll-loops -std=c++20 -shared -fPIC "$FP/flash_tier.cpp" -o "$BD/libflash_tier.so" -lpthread ;; \
-       avx2) git clone --depth 1 --branch v0.8.4 https://github.com/simd-everywhere/simde.git /tmp/flash-simde \
-         && test "$(git -C /tmp/flash-simde rev-parse HEAD)" = 2a00b791016f71a2f49e2a51553e53987ad28a58 \
+       avx2) python3 "$FP/fetch_simde.py" /tmp/flash-simde \
          && g++ -O3 -march=znver3 -mno-avx512f -mtune=znver3 -DFLASH_CPU_TIER_AVX2 -I/tmp/flash-simde -funroll-loops -std=c++20 -shared -fPIC "$FP/flash_tier.cpp" -o "$BD/libflash_tier.so" -lpthread \
          && rm -rf /tmp/flash-simde ;; \
        *) echo "Unknown FLASH_CPU_TIER: $FLASH_CPU_TIER" >&2; exit 2 ;; \

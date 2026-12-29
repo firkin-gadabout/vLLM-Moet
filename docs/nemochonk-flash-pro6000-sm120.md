@@ -103,6 +103,8 @@ All new paths are opt-in and off by default unless `VLLM_MOET_FLASH_*` is set.
 
 The optional Docker build argument `FLASH_CPU_TIER=avx2` selects the Zen 3 CPU
 tier, using pinned SIMDe v0.8.4 translations of the existing AVX-512 intrinsics.
+The source archive is verified against its SHA-256 before extraction; no git
+installation is required in the base image.
 The default is `avx512`; the choice does not change the expert-store layout,
 GPU kernels, or host/device ABI. The image label `com.vllm-moet.flash-cpu-tier`
 records the selected build. This experimental option is not certified for
