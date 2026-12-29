@@ -1,0 +1,74 @@
+name: Flash AVX2 CPU qualification
+
+on:
+  push:
+    branches: [experimental/flash-zen3-avx2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  repository-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml
+      - name: Repository qualification checks
+        run: |
+          set -euo pipefail
+          python3 tools/check_patch_files.py
+          python3 bench/runner/lint.py
+          python3 bench/runner/lint.py --release current
+          python3 -m unittest discover -s bench/tests -p 'test_*.py' -v
+          python3 bench/runner/render.py --check
+          python3 tools/render_recipes.py --check
+          python3 tools/docs_lint.py
+  cpu-fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run Zen 3 CPU tier (no GPU)
+        shell: bash
+        run: |
+          set -euo pipefail
+          lscpu
+          grep -qm1 -w avx2 /proc/cpuinfo
+          grep -qm1 -w fma /proc/cpuinfo
+          dir=tools/nemochonk_sm120/flash_pro6000
+          git clone --depth 1 --branch v0.8.4 https://github.com/simd-everywhere/simde.git /tmp/flash-simde
+          test "$(git -C /tmp/flash-simde rev-parse HEAD)" = 2a00b791016f71a2f49e2a51553e53987ad28a58
+          flags=(-O3 -march=znver3 -mno-avx512f -DFLASH_CPU_TIER_AVX2 -I/tmp/flash-simde -funroll-loops -std=c++20 -pthread)
+          g++ "${flags[@]}" -fPIC -shared "$dir/flash_tier.cpp" -o /tmp/libflash_tier_avx2.so
+          g++ "${flags[@]}" "$dir/test_flash_tier_cpu.cpp" -o /tmp/flash-tier-avx2
+          objdump -d /tmp/libflash_tier_avx2.so >/tmp/flash-tier-avx2.dis
+          if grep -E '^[[:space:]]+[0-9a-f]+:[[:space:]]+62[[:space:]]' /tmp/flash-tier-avx2.dis; then
+            echo "Unexpected EVEX instruction in Zen 3 binary" >&2
+            exit 1
+          fi
+          timeout 15m /tmp/flash-tier-avx2 /tmp/avx2.bin
+          sha256sum /tmp/avx2.bin
+          test "$(stat -c %s /tmp/avx2.bin)" -gt 0
+      - name: Compare with native AVX-512 when supported by runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir=tools/nemochonk_sm120/flash_pro6000
+          g++ -O3 -march=znver4 -mprefer-vector-width=512 -mavx512f -mavx512bw -mavx512vl -mavx512vnni -mavx512bf16 -funroll-loops -std=c++20 -pthread "$dir/test_flash_tier_cpu.cpp" -o /tmp/flash-tier-avx512
+          flags=$(grep -m1 '^flags' /proc/cpuinfo)
+          for f in avx512f avx512bw avx512vl avx512dq avx512cd avx512vbmi avx512_vbmi2 avx512_vnni avx512_bf16 avx512_bitalg avx512_vpopcntdq gfni vaes vpclmulqdq bmi2 adx sha_ni; do
+            if ! grep -qw "$f" <<<"$flags"; then
+              echo "::notice::Native reference execution skipped: runner lacks $f"
+              echo "Native reference: **not run** (runner lacks $f)." >>"$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          timeout 15m /tmp/flash-tier-avx512 /tmp/avx512.bin
+          sha256sum /tmp/avx512.bin
+          cmp /tmp/avx2.bin /tmp/avx512.bin
+          echo "Native reference: byte-for-byte **PASS**." >>"$GITHUB_STEP_SUMMARY"

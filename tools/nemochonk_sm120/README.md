@@ -4,6 +4,10 @@ SM120 (Blackwell `sm_120a`) CUDA extensions, multi-width PCIe P2P collectives (T
 
 ## Contents
 
+`flash_pro6000/test_flash_tier_cpu.cpp` exercises synthetic MXFP4 expert misses
+without a GPU or model files. See the experimental AVX2 build section in the
+EXL3 Flash documentation for the build selector and qualification status.
+
 - `apply_mistral_fork.py` — overlays Mistral 5 Python/JSON model files onto the pinned vLLM nightly base image.
 - `patch_vllm_nemochonk_sm120.py` — idempotent, `--check`-verified patcher wiring all opt-in `VLLM_MOET_*` switches (incl. `indexer.wk_weights_proj` GEMV, FP32 P2P All-Gather, and zero-VRAM MTP placeholders).
 - `moe_w4a8/` — native SM120 W4A8 (`mma.sync kind::mxf8f6f4`) routed MoE engine (64-col decode FC1 + `MT_LOOPS` tile-major prefill, fused `clamped_relu2` + MXFP8 quantization, VMM GDDR7 scale compression).

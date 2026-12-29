@@ -99,7 +99,17 @@ All new paths are opt-in and off by default unless `VLLM_MOET_FLASH_*` is set.
 | `VLLM_MOET_FLASH_PROMOTE_EVERY` | `1` / `8` | — | `8` | `1` | Steps between lockstep LRU promotion syncs |
 | `VLLM_MOET_FLASH_DISPATCHER_CPU` / `_POOL_CPUS` | auto | — | NUMA-local | NUMA-local | Dispatcher and AVX-512 VNNI worker CPU pinning |
 
-## Measured Silicon Results (`nemochonk-flash-r13`, 400 W cap, GDDR7 `+5000`, Pixtral Vision + MTP ON, `0` Xids — best results)
+### Experimental AVX2 CPU-tier build
+
+The optional Docker build argument `FLASH_CPU_TIER=avx2` selects the Zen 3 CPU
+tier, using pinned SIMDe v0.8.4 translations of the existing AVX-512 intrinsics.
+The default is `avx512`; the choice does not change the expert-store layout,
+GPU kernels, or host/device ABI. The image label `com.vllm-moet.flash-cpu-tier`
+records the selected build. This experimental option is not certified for
+model serving; the published AVX-512 recipes and preflight are unchanged.
+Use the CPU-only fixture before attempting GPU validation.
+
+## Measured Silicon Results (`nemochonk-flash-r13`, 400 W cap, GDDR7 `+5000`, Pixtral Vision + MTP ON, `0` Xids - best results)
 
 Full record: [`benchmarks/nemochonk-flash-422b-pro6000-2026-12-19.md`](benchmarks/nemochonk-flash-422b-pro6000-2026-12-19.md).
 

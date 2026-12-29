@@ -45,6 +45,9 @@
 #include <vector>
 
 #include "flash_hybrid_abi.h"
+#ifdef FLASH_CPU_TIER_AVX2
+#include "flash_tier_avx2.h"
+#endif
 
 namespace {
 
